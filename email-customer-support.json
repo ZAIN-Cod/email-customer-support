@@ -1,0 +1,269 @@
+{
+  "name": "Email Customer Support (AI Draft + Owner Approval)",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "maxResults": 20,
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [-800, -160],
+      "id": "gmail-trigger-001",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Tum ek customer support assistant ho. Neeche customer ka email diya gaya hai. Ek polite, helpful, aur professional reply draft karo jo owner review karne ke baad bhej sake.\n\nCustomer Email Subject: {{ $json.subject }}\nCustomer Email Body: {{ $json.snippet }}\n\nSirf reply text do, koi extra explanation ya markdown nahi.",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "AIMessagePromptTemplate",
+              "message": "="
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [-560, -160],
+      "id": "ai-draft-chain-001",
+      "name": "Draft AI Reply"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [-624, 32],
+      "id": "groq-model-001",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Customer Support Log"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "CustomerEmail": "={{ $('Gmail Trigger').item.json.from }}",
+            "Subject": "={{ $('Gmail Trigger').item.json.subject }}",
+            "MessageId": "={{ $('Gmail Trigger').item.json.id }}",
+            "ThreadId": "={{ $('Gmail Trigger').item.json.threadId }}",
+            "CustomerMessage": "={{ $('Gmail Trigger').item.json.snippet }}",
+            "AIDraftReply": "={{ $json.text }}",
+            "Status": "Pending Review"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "CustomerEmail", "displayName": "CustomerEmail", "type": "string", "display": true, "required": false, "defaultMatch": false, "canBeUsedToMatch": true },
+            { "id": "Subject", "displayName": "Subject", "type": "string", "display": true, "required": false, "defaultMatch": false, "canBeUsedToMatch": true },
+            { "id": "MessageId", "displayName": "MessageId", "type": "string", "display": true, "required": false, "defaultMatch": false, "canBeUsedToMatch": true },
+            { "id": "ThreadId", "displayName": "ThreadId", "type": "string", "display": true, "required": false, "defaultMatch": false, "canBeUsedToMatch": true },
+            { "id": "CustomerMessage", "displayName": "CustomerMessage", "type": "string", "display": true, "required": false, "defaultMatch": false, "canBeUsedToMatch": true },
+            { "id": "AIDraftReply", "displayName": "AIDraftReply", "type": "string", "display": true, "required": false, "defaultMatch": false, "canBeUsedToMatch": true },
+            { "id": "Status", "displayName": "Status", "type": "string", "display": true, "required": false, "defaultMatch": false, "canBeUsedToMatch": true }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [-320, -160],
+      "id": "sheets-append-001",
+      "name": "Log to Sheet (Pending Review)",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [-800, 240],
+      "id": "schedule-trigger-001",
+      "name": "Check Every 5 Minutes"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Customer Support Log"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "Approved"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [-560, 240],
+      "id": "sheets-getapproved-001",
+      "name": "Get Approved Rows",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $json.MessageId }}",
+        "emailType": "text",
+        "message": "={{ $json.AIDraftReply }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [-320, 240],
+      "id": "gmail-send-001",
+      "name": "Send Approved Reply",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Customer Support Log"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "MessageId": "={{ $json.MessageId }}",
+            "Status": "Sent"
+          },
+          "matchingColumns": ["MessageId"],
+          "schema": [
+            { "id": "MessageId", "displayName": "MessageId", "type": "string", "display": true, "required": false, "defaultMatch": true, "canBeUsedToMatch": true },
+            { "id": "Status", "displayName": "Status", "type": "string", "display": true, "required": false, "defaultMatch": false, "canBeUsedToMatch": true }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [-80, 240],
+      "id": "sheets-updatestatus-001",
+      "name": "Mark Row as Sent",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [[{ "node": "Draft AI Reply", "type": "main", "index": 0 }]]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [[{ "node": "Draft AI Reply", "type": "ai_languageModel", "index": 0 }]]
+    },
+    "Draft AI Reply": {
+      "main": [[{ "node": "Log to Sheet (Pending Review)", "type": "main", "index": 0 }]]
+    },
+    "Check Every 5 Minutes": {
+      "main": [[{ "node": "Get Approved Rows", "type": "main", "index": 0 }]]
+    },
+    "Get Approved Rows": {
+      "main": [[{ "node": "Send Approved Reply", "type": "main", "index": 0 }]]
+    },
+    "Send Approved Reply": {
+      "main": [[{ "node": "Mark Row as Sent", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "1.0.0",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "nodeGroups": [],
+  "id": "email-customer-support-001",
+  "tags": []
+}
